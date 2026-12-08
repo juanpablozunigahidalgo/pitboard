@@ -12,11 +12,29 @@ that hour has passed means 06:00 the next site day.
 import re
 from datetime import datetime, time, timedelta
 
-from app.domain.models import Category, Priority, Source, Status, TaskIn
+from app.domain.models import Category, Criterion, Priority, Safety, Source, Status, TaskIn
 
 _CRITICAL = re.compile(r"safety[-\s]?critical|\bcritical\b|\basap\b|\burgent\b", re.IGNORECASE)
 _HIGH = re.compile(r"\bhigh(?:\s+priority)?\b", re.IGNORECASE)
 _LOW = re.compile(r"\blow(?:\s+priority)?\b|\bno rush\b|\bwhen you can\b", re.IGNORECASE)
+_TIER_SAFETY = re.compile(
+    r"\b(?:brakes?|steering|chocks?|isolations?|lockouts?)\b",
+    re.IGNORECASE,
+)
+_TIER_ENVIRONMENT = re.compile(
+    r"\buncontrolled\b|\bbreach\b|tailings dam",
+    re.IGNORECASE,
+)
+_TIER_PRODUCTION = re.compile(
+    r"\b(?:stops the pit|whole site|no spare|primary crusher|sag mill|main hoist)\b",
+    re.IGNORECASE,
+)
+_TIER_COST = re.compile(
+    r"\b(?:long[- ]lead|bull gear|gearbox)\b",
+    re.IGNORECASE,
+)
+_HOURS = re.compile(r"(\d+(?:\.\d+)?)\s*hours?\b", re.IGNORECASE)
+_WORD = re.compile(r"[a-z0-9]{4,}")
 
 _COMPLIANCE = re.compile(r"\b(?:permits?|ptw|audits?|compliance|regulations?)\b", re.IGNORECASE)
 _ENVIRONMENT = re.compile(r"\b(?:dust|spills?|tailings|environment)\b", re.IGNORECASE)
@@ -67,24 +85,84 @@ _TITLE_PREFIX = re.compile(
     re.IGNORECASE,
 )
 _SHIFT_PREFIX = re.compile(r"^(?:night|day)\s+shift\s*[,:\-—]+\s*", re.IGNORECASE)
+_TIME_PHRASE = re.compile(
+    r"\bbefore\s+6\s*am\b"
+    r"|\btomorrow(?:\s+at\s+noon)?\b"
+    r"|\bnext\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b"
+    r"|\bat\s+noon\b"
+    r"|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b"
+    r"|\b(?:[01]?\d|2[0-3]):[0-5]\d\b",
+    re.IGNORECASE,
+)
+_SAFETY_PHRASE = re.compile(r"safety[-\s]?critical", re.IGNORECASE)
 _SHIFT_START = time(7, 0)
 
 
-def rules_capture(text: str, now: datetime) -> TaskIn:
+def rules_capture(text: str, now: datetime, excerpt: str | None = None) -> TaskIn:
     cleaned = " ".join(text.split())
     lower = cleaned.lower()
+    priority = _priority(lower)
+    criterion = _criterion(lower)
+    safety = _safety(lower, priority)
+    guide, heading, hours = _from_excerpt(cleaned, excerpt)
+    asset = _asset(cleaned)
+    report = structured_report(cleaned, asset)
+    description = _line_value(report, "Description")
     return TaskIn(
-        title=clean_title(cleaned),
-        notes=cleaned,
+        title=clean_title(description or cleaned),
+        notes=report,
         status=Status.open,
-        priority=_priority(lower),
+        priority=priority,
         category=_category(lower),
+        criterion=criterion,
+        safety=safety,
+        reason=_reason(priority, criterion),
         location=_location(cleaned),
-        asset=_asset(cleaned),
+        asset=asset,
         due_at=_due(lower, now),
         needs_review=True,
         source=Source.capture,
+        guide=guide,
+        guide_heading=heading,
+        estimate_hours=hours,
     )
+
+
+def structured_report(text: str, asset: str | None) -> str:
+    """Line a radio note up as time, machine, description, and safety."""
+
+    cleaned = " ".join(text.split())
+    time_match = _TIME_PHRASE.search(cleaned)
+    safety_match = _SAFETY_PHRASE.search(cleaned)
+    time_phrase = time_match.group(0) if time_match else None
+    safety_phrase = safety_match.group(0) if safety_match else None
+    description = _description(cleaned, time_phrase, safety_phrase)
+    return "\n".join(
+        (
+            f"Time: {time_phrase or 'Not said'}",
+            f"Machine: {asset or 'Not said'}",
+            f"Description: {description}",
+            f"Safety: {safety_phrase or 'Not said'}",
+        )
+    )
+
+
+def _line_value(report: str, label: str) -> str:
+    prefix = f"{label}: "
+    for line in report.splitlines():
+        if line.startswith(prefix):
+            return line[len(prefix) :].strip()
+    return ""
+
+
+def _description(cleaned: str, time_phrase: str | None, safety_phrase: str | None) -> str:
+    text = _SHIFT_PREFIX.sub("", cleaned).strip()
+    for phrase in (time_phrase, safety_phrase):
+        if phrase:
+            text = re.sub(re.escape(phrase), " ", text, count=1, flags=re.IGNORECASE)
+    text = re.sub(r"\s*[,;]\s*", ", ", text)
+    text = " ".join(text.split()).strip(" ,.;-—")
+    return text or cleaned
 
 
 def clean_title(text: str) -> str:
@@ -103,13 +181,83 @@ def clean_title(text: str) -> str:
 
 
 def _priority(lower: str) -> Priority:
-    if _CRITICAL.search(lower):
+    if _CRITICAL.search(lower) or _tier_hit(lower) is not None:
         return Priority.critical
     if _HIGH.search(lower):
         return Priority.high
     if _LOW.search(lower):
         return Priority.low
     return Priority.medium
+
+
+def _tier_hit(lower: str) -> Criterion | None:
+    if _TIER_SAFETY.search(lower):
+        return Criterion.safety
+    if _TIER_ENVIRONMENT.search(lower):
+        return Criterion.environment
+    if _TIER_PRODUCTION.search(lower):
+        return Criterion.production
+    if _TIER_COST.search(lower):
+        return Criterion.cost
+    return None
+
+
+def _safety(lower: str, priority: Priority) -> Safety:
+    live = _TIER_SAFETY.search(lower) or re.search(r"safety[-\s]?critical", lower)
+    if live:
+        return Safety.live_risk
+    if priority == Priority.high or _SAFETY.search(lower):
+        return Safety.high
+    if priority == Priority.low:
+        return Safety.low
+    return Safety.medium
+
+
+def _criterion(lower: str) -> Criterion:
+    hit = _tier_hit(lower)
+    if hit is not None:
+        return hit
+    if _CRITICAL.search(lower) or _SAFETY.search(lower):
+        return Criterion.safety
+    if _ENVIRONMENT.search(lower):
+        return Criterion.environment
+    if _PRODUCTION.search(lower):
+        return Criterion.production
+    return Criterion.unset
+
+
+def _reason(priority: Priority, criterion: Criterion) -> str:
+    if priority == Priority.critical and criterion == Criterion.safety:
+        return "This is an immediate safety threat on the mobile fleet."
+    if priority == Priority.critical and criterion == Criterion.environment:
+        return "An uncontrolled release would harm the environment or break a permit."
+    if priority == Priority.critical and criterion == Criterion.production:
+        return "Nothing stands in for this machine, so the pit stops now."
+    if priority == Priority.critical and criterion == Criterion.cost:
+        return "Leaving it running risks wrecking the machine or waiting on a long-lead part."
+    if priority == Priority.low:
+        return "The note says this can wait."
+    if priority == Priority.high:
+        return "This should not wait for the next shutdown, and it is not yet critical."
+    return "The crew can work around this until the next planned window."
+
+
+def _from_excerpt(note: str, excerpt: str | None) -> tuple[str | None, str | None, float | None]:
+    if not excerpt or not excerpt.strip():
+        return None, None, None
+    if not _shares_topic(note, excerpt):
+        return None, None, None
+    lines = [line.strip() for line in excerpt.splitlines() if line.strip()]
+    heading = lines[0][:120] if lines and len(lines[0]) <= 80 else None
+    body = " ".join(lines)[:500]
+    match = _HOURS.search(excerpt)
+    hours = float(match.group(1)) if match and float(match.group(1)) <= 999 else None
+    return body or None, heading, hours
+
+
+def _shares_topic(note: str, excerpt: str) -> bool:
+    text = excerpt.lower()
+    return any(word in text for word in _WORD.findall(note.lower()))
 
 
 def _category(lower: str) -> Category:

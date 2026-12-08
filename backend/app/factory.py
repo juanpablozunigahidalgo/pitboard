@@ -5,29 +5,24 @@ only for a draft, then the supervisor saves through the same task service.
 Nothing in the API imports sqlite3.
 """
 
-from dataclasses import dataclass
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
-from app.api import capture, health, tasks
+from app.api import capture, health, instruction, llm, summary, tasks
 from app.clock import now_at_site
 from app.config import Settings
 from app.db.repository import TaskRepository
 from app.db.seed import seed_board
-from app.llm.providers import build_provider
+from app.llm.runtime import LlmRuntime
 from app.services.capture import CaptureRejected, CaptureService, ModelClient
+from app.services.summary import SummaryService
 from app.services.tasks import TaskNotFound, TaskService
 
 _AUTO = object()
-
-
-@dataclass(frozen=True)
-class CaptureStatus:
-    provider_name: str
-    model: str | None
-    mode: str
 
 
 def create_app(
@@ -35,14 +30,20 @@ def create_app(
     provider: ModelClient | None | object = _AUTO,
 ) -> FastAPI:
     settings = settings or Settings()
-    repo = TaskRepository(settings.resolved_database_path())
+    repo = TaskRepository.open(settings)
     task_service = TaskService(repo, settings.site_timezone)
     if provider is _AUTO:
-        resolved, skip_reason = build_provider(settings)
+        runtime = LlmRuntime(settings)
     else:
-        resolved = provider
-        skip_reason = None if provider is not None else "disabled"
-    capture_service = CaptureService(settings.site_timezone, resolved, skip_reason)
+        # Tests pass a stub. It stays in force even if the desk settings change.
+        runtime = LlmRuntime(settings, forced=provider)
+    capture_service = CaptureService(settings.site_timezone, runtime, repo.get_instruction)
+    summary_service = SummaryService(
+        task_service,
+        runtime,
+        settings.site_timezone,
+        repo.get_instruction,
+    )
 
     app = FastAPI(
         title="Pitboard",
@@ -52,8 +53,9 @@ def create_app(
     app.state.settings = settings
     app.state.repo = repo
     app.state.tasks = task_service
+    app.state.llm = runtime
     app.state.capture = capture_service
-    app.state.capture_status = _capture_status(settings, resolved)
+    app.state.summary = summary_service
 
     app.add_middleware(
         CORSMiddleware,
@@ -74,6 +76,9 @@ def create_app(
     app.include_router(health.router, prefix="/api")
     app.include_router(tasks.router, prefix="/api")
     app.include_router(capture.router, prefix="/api")
+    app.include_router(instruction.router, prefix="/api")
+    app.include_router(llm.router, prefix="/api")
+    app.include_router(summary.router, prefix="/api")
 
     # An empty desk is seeded once, with times relative to the site clock,
     # so the first launch is a shift already in progress. Tests turn this off.
@@ -81,17 +86,26 @@ def create_app(
     if settings.seed_on_empty and repo.count() == 0:
         seed_board(task_service, now_at_site(settings.site_timezone))
 
+    _mount_desk(app, settings.static_dir)
     return app
 
 
-def _capture_status(settings: Settings, provider: ModelClient | None) -> CaptureStatus:
-    kind = settings.llm_provider.strip().lower()
-    if kind not in {"ollama", "openai", "fallback"}:
-        kind = "fallback"
-    if provider is None:
-        return CaptureStatus(provider_name=kind, model=None, mode="rules")
-    if kind == "openai":
-        return CaptureStatus("openai", settings.openai_model, "model")
-    if kind == "ollama":
-        return CaptureStatus("ollama", settings.ollama_model, "model")
-    return CaptureStatus("stub", None, "model")
+def _mount_desk(app: FastAPI, static_dir: str) -> None:
+    root = Path(static_dir) if static_dir.strip() else None
+    if root is None or not root.is_dir():
+        return
+    assets = root / "assets"
+    if assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+    @app.get("/")
+    async def spa_index() -> FileResponse:
+        return FileResponse(root / "index.html")
+
+    @app.get("/{full_path:path}")
+    async def spa_fallback(full_path: str) -> FileResponse:
+        candidate = root / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(root / "index.html")
+

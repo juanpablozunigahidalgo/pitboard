@@ -26,7 +26,31 @@ def test_radio_note_becomes_a_reviewable_brake_job():
     assert draft.needs_review is True
     assert draft.status == Status.open
     assert draft.source == Source.capture
-    assert "793F" in (draft.notes or "")
+    notes = draft.notes or ""
+    assert "Time: before 6am" in notes
+    assert "Machine: 793F" in notes
+    assert "brakes pulling left" in notes.lower()
+    assert "Safety: safety critical" in notes
+    assert draft.criterion.value == "safety"
+    assert draft.safety.value == "live_risk"
+    assert "safety threat" in (draft.reason or "")
+
+
+def test_a_cab_fault_waits_for_the_next_window():
+    draft = rules_capture("WT-7 cab air conditioning is weak", NOW)
+    assert draft.priority == Priority.medium
+    assert "planned window" in (draft.reason or "")
+
+
+def test_an_excerpt_supplies_a_guide_only_when_it_mentions_the_fault():
+    excerpt = "793F service brakes\nAllow 2 hours to inspect the callipers."
+    draft = rules_capture("793F brakes pulling left", NOW, excerpt)
+    assert draft.priority == Priority.critical
+    assert draft.guide_heading == "793F service brakes"
+    assert draft.estimate_hours == 2.0
+    silent = rules_capture("793F brakes pulling left", NOW, "Tyre pressure chart")
+    assert silent.guide is None
+    assert silent.estimate_hours is None
 
 
 def test_six_am_still_today_when_the_shift_has_not_reached_it():

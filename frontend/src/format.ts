@@ -1,10 +1,25 @@
-import type { Category, Priority, Task } from "./types";
+import type { Category, Criterion, Priority, Safety, Task } from "./types";
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
-  low: "Low",
-  medium: "Medium",
+  critical: "Must attend now",
   high: "High",
-  critical: "Critical",
+  medium: "Medium",
+  low: "Low",
+};
+
+export const SAFETY_LABEL: Record<Safety, string> = {
+  live_risk: "Live risk",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
+export const CRITERION_LABEL: Record<Criterion, string> = {
+  safety: "Safety",
+  environment: "Environment",
+  production: "Production",
+  cost: "Cost",
+  unset: "Not set",
 };
 
 export const CATEGORY_LABEL: Record<Category, string> = {

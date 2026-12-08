@@ -15,6 +15,12 @@ export function emptyForm(): FormValues {
     needs_review: false,
     status: "open",
     source: "manual",
+    criterion: "unset",
+    safety: "medium",
+    reason: "",
+    guide: "",
+    guide_heading: "",
+    estimate_hours: "",
   };
 }
 
@@ -30,6 +36,12 @@ export function fromTask(task: Pick<Task, keyof FormValues>, timeZone: string): 
     needs_review: task.needs_review,
     status: task.status,
     source: task.source,
+    criterion: task.criterion ?? "unset",
+    safety: task.safety ?? "medium",
+    reason: task.reason ?? "",
+    guide: task.guide ?? "",
+    guide_heading: task.guide_heading ?? "",
+    estimate_hours: task.estimate_hours == null ? "" : String(task.estimate_hours),
   };
 }
 
@@ -44,7 +56,20 @@ function cleaned(values: FormValues): Omit<TaskInput, "source"> {
     asset: values.asset.trim() || null,
     due_at: values.due_at || null,
     needs_review: values.needs_review,
+    criterion: values.criterion,
+    safety: values.safety,
+    reason: values.reason.trim() || null,
+    guide: values.guide.trim() || null,
+    guide_heading: values.guide_heading.trim() || null,
+    estimate_hours: hours(values.estimate_hours),
   };
+}
+
+function hours(value: string): number | null {
+  const text = value.trim();
+  if (!text) return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : null;
 }
 
 export function toPatch(values: FormValues): TaskPatch {

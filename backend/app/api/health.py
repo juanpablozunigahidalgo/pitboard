@@ -18,7 +18,7 @@ class Health(BaseModel):
 @router.get("/health", response_model=Health)
 def health(request: Request) -> Health:
     settings = request.app.state.settings
-    capture_status = request.app.state.capture_status
+    capture_status = request.app.state.llm.health_status()
     return Health(
         status="ok",
         site_name=settings.site_name,

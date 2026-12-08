@@ -1,4 +1,14 @@
-import type { CaptureResult, Health, Task, TaskInput, TaskPatch } from "./types";
+import type {
+  CaptureResult,
+  Health,
+  LlmSettings,
+  LlmUpdate,
+  ShiftSummary,
+  SiteInstruction,
+  Task,
+  TaskInput,
+  TaskPatch,
+} from "./types";
 
 export class ApiError extends Error {}
 
@@ -54,4 +64,32 @@ export function deleteTask(id: string): Promise<void> {
 
 export function captureNote(text: string): Promise<CaptureResult> {
   return request<CaptureResult>("/api/capture", { method: "POST", ...json({ text }) });
+}
+
+export function getInstruction(): Promise<SiteInstruction> {
+  return request<SiteInstruction>("/api/instruction");
+}
+
+export function saveInstruction(body: string): Promise<SiteInstruction> {
+  return request<SiteInstruction>("/api/instruction", { method: "PUT", ...json({ body }) });
+}
+
+export function resetInstruction(): Promise<SiteInstruction> {
+  return request<SiteInstruction>("/api/instruction/reset", { method: "POST" });
+}
+
+export function getLlm(): Promise<LlmSettings> {
+  return request<LlmSettings>("/api/llm");
+}
+
+export function saveLlm(update: LlmUpdate): Promise<LlmSettings> {
+  return request<LlmSettings>("/api/llm", { method: "PUT", ...json(update) });
+}
+
+export function listLocalModels(): Promise<{ models: string[] }> {
+  return request<{ models: string[] }>("/api/llm/models");
+}
+
+export function summariseShift(scope: "open" | "done" | "all"): Promise<ShiftSummary> {
+  return request<ShiftSummary>(`/api/summary?scope=${scope}`, { method: "POST" });
 }

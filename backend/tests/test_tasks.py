@@ -98,6 +98,40 @@ def test_open_tasks_sort_ahead_of_done_ones(client):
     assert titles == [sooner["title"], later["title"], finished["title"]]
 
 
+def test_critical_work_sorts_ahead_of_an_earlier_medium_job(client):
+    client.post(
+        "/api/tasks",
+        json={
+            "title": "Clear spray nozzles",
+            "priority": "medium",
+            "due_at": "2026-12-09T06:00:00+08:00",
+        },
+    )
+    client.post(
+        "/api/tasks",
+        json={
+            "title": "Hold the 793F for brakes",
+            "priority": "critical",
+            "due_at": "2026-12-12T06:00:00+08:00",
+        },
+    )
+    titles = [item["title"] for item in client.get("/api/tasks").json()]
+    assert titles[0] == "Hold the 793F for brakes"
+
+
+def test_a_live_risk_sorts_ahead_of_a_must_attend_job(client):
+    client.post(
+        "/api/tasks",
+        json={"title": "Change a gearbox", "priority": "critical", "safety": "low"},
+    )
+    client.post(
+        "/api/tasks",
+        json={"title": "Brakes pulling left", "priority": "medium", "safety": "live_risk"},
+    )
+    titles = [item["title"] for item in client.get("/api/tasks").json()]
+    assert titles[0] == "Brakes pulling left"
+
+
 def test_clearing_notes_stores_null(client):
     task = client.post("/api/tasks", json={"title": "Close PTW-1844", "notes": "Open"}).json()
     cleared = client.patch(f"/api/tasks/{task['id']}", json={"notes": "  "})

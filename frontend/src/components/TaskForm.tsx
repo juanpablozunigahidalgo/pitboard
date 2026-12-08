@@ -1,9 +1,10 @@
 import type { FormEvent } from "react";
-import { CATEGORY_LABEL, PRIORITY_LABEL } from "../format";
-import type { Category, FormValues, Priority } from "../types";
+import { CATEGORY_LABEL, PRIORITY_LABEL, SAFETY_LABEL } from "../format";
+import type { Category, FormValues, Priority, Safety } from "../types";
 
 const PRIORITIES = Object.keys(PRIORITY_LABEL) as Priority[];
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as Category[];
+const SAFETY_LEVELS = Object.keys(SAFETY_LABEL) as Safety[];
 
 interface TaskFormProps {
   idPrefix: string;
@@ -71,7 +72,7 @@ export function TaskForm({
           />
         </label>
         <label htmlFor={`${idPrefix}-priority`}>
-          Priority
+          Criticality
           <select
             id={`${idPrefix}-priority`}
             value={values.priority}
@@ -80,6 +81,20 @@ export function TaskForm({
             {PRIORITIES.map((priority) => (
               <option key={priority} value={priority}>
                 {PRIORITY_LABEL[priority]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label htmlFor={`${idPrefix}-safety`}>
+          Safety
+          <select
+            id={`${idPrefix}-safety`}
+            value={values.safety}
+            onChange={(event) => set("safety", event.target.value as Safety)}
+          >
+            {SAFETY_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                {SAFETY_LABEL[level]}
               </option>
             ))}
           </select>
@@ -97,6 +112,43 @@ export function TaskForm({
               </option>
             ))}
           </select>
+        </label>
+        <label className="wide" htmlFor={`${idPrefix}-reason`}>
+          Why
+          <input
+            id={`${idPrefix}-reason`}
+            value={values.reason}
+            maxLength={400}
+            onChange={(event) => set("reason", event.target.value)}
+          />
+        </label>
+        <label className="wide" htmlFor={`${idPrefix}-guide`}>
+          Guide from the book
+          <textarea
+            id={`${idPrefix}-guide`}
+            value={values.guide}
+            maxLength={800}
+            rows={2}
+            onChange={(event) => set("guide", event.target.value)}
+          />
+        </label>
+        <label htmlFor={`${idPrefix}-heading`}>
+          Book heading
+          <input
+            id={`${idPrefix}-heading`}
+            value={values.guide_heading}
+            maxLength={120}
+            onChange={(event) => set("guide_heading", event.target.value)}
+          />
+        </label>
+        <label htmlFor={`${idPrefix}-hours`}>
+          Hours in the book
+          <input
+            id={`${idPrefix}-hours`}
+            inputMode="decimal"
+            value={values.estimate_hours}
+            onChange={(event) => set("estimate_hours", event.target.value)}
+          />
         </label>
         <label htmlFor={`${idPrefix}-location`}>
           Location

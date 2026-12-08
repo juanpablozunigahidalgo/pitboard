@@ -20,7 +20,7 @@ class TaskService:
         self.tz_name = tz_name
 
     def list_tasks(self, status: Status | None = None) -> list[Task]:
-        return self.repo.list_tasks(status)
+        return self.repo.list_tasks(status, now=now_at_site(self.tz_name))
 
     def create(self, incoming: TaskIn, *, now: datetime | None = None) -> Task:
         moment = now or now_at_site(self.tz_name)
@@ -36,6 +36,12 @@ class TaskService:
             due_at=ensure_site_zone(incoming.due_at, self.tz_name),
             needs_review=incoming.needs_review,
             source=incoming.source,
+            criterion=incoming.criterion,
+            safety=incoming.safety,
+            reason=incoming.reason,
+            guide=incoming.guide,
+            guide_heading=incoming.guide_heading,
+            estimate_hours=incoming.estimate_hours,
             created_at=moment,
             updated_at=moment,
         )

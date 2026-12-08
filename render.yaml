@@ -1,0 +1,25 @@
+# Blueprint for https://dashboard.render.com
+# 1. Push this repo to GitHub.
+# 2. Create a free Neon Postgres database and copy DATABASE_URL.
+# 3. New → Blueprint → this repo. Paste DATABASE_URL when asked.
+
+services:
+  - type: web
+    name: pitboard
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: LLM_PROVIDER
+        value: fallback
+      - key: SEED_ON_EMPTY
+        value: "true"
+      - key: SITE_TIMEZONE
+        value: Australia/Perth
+      - key: SITE_NAME
+        value: North Ridge Open Pit
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: DATABASE_URL
+        sync: false

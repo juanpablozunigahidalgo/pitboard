@@ -1,0 +1,41 @@
+"""The site rule the desk can edit.
+
+The wrapper around this text stays fixed: role, output contract, grounding.
+This text is the decision policy for North Ridge.
+"""
+
+DEFAULT_INSTRUCTION = (
+    "# Site\n"
+    "North Ridge is a surface open pit. The fleet is mobile: "
+    "haul trucks, shovels, water carts, and graders.\n\n"
+    "# Criterion\n"
+    "Pick one.\n"
+    "- safety: threat to life or a severe injury. Haul-truck brakes, steering, "
+    "a missing wheel chock on grade, failed isolation.\n"
+    "- environment: an uncontrolled release, a tailings breach, "
+    "or a permit the site would break.\n"
+    "- production: no spare, and the pit or plant stops now. "
+    "A bypass, a second unit, or a stockpile means this is not critical.\n"
+    "- cost: running on would wreck the machine, "
+    "or the part is more than four weeks away.\n\n"
+    "# Criticality\n"
+    "This scale is maintenance and cost. Critical means the job must be attended now.\n"
+    "- critical: must be attended now.\n"
+    "- high: do not wait for the next shutdown.\n"
+    "- medium: the next planned window.\n"
+    "- low: the note says there is no rush.\n\n"
+    "# Safety\n"
+    "- live_risk: a person can be hurt now. Brakes, steering, "
+    "a missing wheel chock on grade, failed isolation.\n"
+    "- high: a serious hazard that is not yet hurting someone.\n"
+    "- medium: a minor hazard standard controls can hold.\n"
+    "- low: no meaningful safety exposure.\n"
+    "On the board, a live risk comes first, then a job that must be attended now.\n"
+    "If the note does not support a tier, use criticality medium, safety medium, "
+    "criterion unset, and needs_review true.\n\n"
+    "# Reason\n"
+    "One sentence naming the criterion you used.\n\n"
+    "# Guide\n"
+    "Quote a maintenance excerpt only when one is attached and it mentions the fault. "
+    "Otherwise guide, guide_heading, and estimate_hours are null."
+)

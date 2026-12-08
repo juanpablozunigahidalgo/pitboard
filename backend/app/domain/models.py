@@ -32,6 +32,25 @@ class Category(StrEnum):
     uncategorized = "uncategorized"
 
 
+class Safety(StrEnum):
+    """How soon someone can get hurt."""
+
+    live_risk = "live_risk"
+    high = "high"
+    medium = "medium"
+    low = "low"
+
+
+class Criterion(StrEnum):
+    """Which line of the site rule set the priority."""
+
+    safety = "safety"
+    environment = "environment"
+    production = "production"
+    cost = "cost"
+    unset = "unset"
+
+
 class Source(StrEnum):
     manual = "manual"
     capture = "capture"
@@ -39,6 +58,11 @@ class Source(StrEnum):
 
 def _collapsed(value: str) -> str:
     return " ".join(value.split())
+
+
+def _kept_lines(value: str) -> str:
+    lines = [" ".join(line.split()) for line in value.replace("\r\n", "\n").split("\n")]
+    return "\n".join(line for line in lines if line)
 
 
 class TaskIn(BaseModel):
@@ -54,6 +78,12 @@ class TaskIn(BaseModel):
     due_at: datetime | None = None
     needs_review: bool = False
     source: Source = Source.manual
+    criterion: Criterion = Criterion.unset
+    safety: Safety = Safety.medium
+    reason: str | None = Field(default=None, max_length=400)
+    guide: str | None = Field(default=None, max_length=800)
+    guide_heading: str | None = Field(default=None, max_length=120)
+    estimate_hours: float | None = Field(default=None, ge=0, le=999)
 
     @field_validator("title")
     @classmethod
@@ -63,12 +93,29 @@ class TaskIn(BaseModel):
             raise ValueError("title is required")
         return cleaned
 
-    @field_validator("notes", "location", "asset", mode="before")
+    @field_validator("notes", mode="before")
+    @classmethod
+    def notes_keep_lines(cls, value: object) -> object:
+        if isinstance(value, str):
+            text = _kept_lines(value)
+            return text or None
+        return value
+
+    @field_validator(
+        "location", "asset", "reason", "guide", "guide_heading", mode="before"
+    )
     @classmethod
     def blank_to_none(cls, value: object) -> object:
         if isinstance(value, str):
             text = _collapsed(value)
             return text or None
+        return value
+
+    @field_validator("estimate_hours", mode="before")
+    @classmethod
+    def blank_hours(cls, value: object) -> object:
+        if value == "" or value == "null":
+            return None
         return value
 
 
@@ -86,6 +133,12 @@ class TaskPatch(BaseModel):
     asset: str | None = Field(default=None, max_length=80)
     due_at: datetime | None = None
     needs_review: bool | None = None
+    criterion: Criterion | None = None
+    safety: Safety | None = None
+    reason: str | None = Field(default=None, max_length=400)
+    guide: str | None = Field(default=None, max_length=800)
+    guide_heading: str | None = Field(default=None, max_length=120)
+    estimate_hours: float | None = Field(default=None, ge=0, le=999)
 
     @field_validator("title")
     @classmethod
@@ -97,12 +150,29 @@ class TaskPatch(BaseModel):
             raise ValueError("title is required")
         return cleaned
 
-    @field_validator("notes", "location", "asset", mode="before")
+    @field_validator("notes", mode="before")
+    @classmethod
+    def notes_keep_lines(cls, value: object) -> object:
+        if isinstance(value, str):
+            text = _kept_lines(value)
+            return text or None
+        return value
+
+    @field_validator(
+        "location", "asset", "reason", "guide", "guide_heading", mode="before"
+    )
     @classmethod
     def blank_to_none(cls, value: object) -> object:
         if isinstance(value, str):
             text = _collapsed(value)
             return text or None
+        return value
+
+    @field_validator("estimate_hours", mode="before")
+    @classmethod
+    def blank_hours(cls, value: object) -> object:
+        if value == "" or value == "null":
+            return None
         return value
 
 
@@ -118,5 +188,11 @@ class Task(BaseModel):
     due_at: datetime | None
     needs_review: bool
     source: Source
+    criterion: Criterion = Criterion.unset
+    safety: Safety = Safety.medium
+    reason: str | None = None
+    guide: str | None = None
+    guide_heading: str | None = None
+    estimate_hours: float | None = None
     created_at: datetime
     updated_at: datetime

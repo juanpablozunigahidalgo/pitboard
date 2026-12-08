@@ -22,7 +22,11 @@ class Settings(BaseSettings):
     site_name: str = "North Ridge Open Pit"
     site_timezone: str = "Australia/Perth"
     database_path: str = ""
+    # Neon (or any Postgres). When set, SQLite is unused.
+    database_url: str = ""
     seed_on_empty: bool = True
+    # Built desk for the Render image. Empty means API-only (local Vite).
+    static_dir: str = ""
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
 
     # ollama talks to a model on this machine. openai is any compatible host.

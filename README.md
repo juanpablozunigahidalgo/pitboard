@@ -2,7 +2,7 @@
 
 [![test](https://github.com/juanpablozunigahidalgo/pitboard/actions/workflows/test.yml/badge.svg)](https://github.com/juanpablozunigahidalgo/pitboard/actions/workflows/test.yml)
 
-Shift task board for a fictional open-pit iron ore desk, **North Ridge**, in the Pilbara. Supervisors lose work between day shift and night shift because it lives in radio calls and scraps of paper. Pitboard is one desk: add, edit, close, and delete tasks, and turn a plain-language note into a task the supervisor has to accept before it is saved.
+Maintenance duty board for a fictional open-pit iron ore desk, **North Ridge**, in the Pilbara. Each machine carries a list of duties. Supervisors lose them between shifts because the work arrives as a radio sentence. Pitboard files that sentence on the right machine, with a priority and a label, and a person accepts it before it is saved.
 
 North Ridge is not a real operation. The slice is small on purpose. The boundaries are the part that could grow.
 
@@ -16,7 +16,7 @@ python scripts/dev.py
 
 The first run creates `.venv`, installs dependencies, and installs the frontend. After that it only starts the two processes.
 
-- Desk: http://127.0.0.1:5173
+- Case, then the desk: http://127.0.0.1:5173 — **Open the live desk** is the board (`#desk`)
 - API docs: http://127.0.0.1:8000/docs
 
 Stop both with Ctrl+C.
@@ -41,6 +41,16 @@ LLM_PROVIDER=fallback
 
 `openai` is any OpenAI-compatible host (`OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`). An empty key never calls the network; capture stays on the rules.
 
+### Choosing a model on the desk
+
+**Change model** overrides `.env` until the process restarts. The external key stays in memory. It is not written to the repo and it is not returned by the API. Leave the key blank to keep the one already set.
+
+- **Local** lists models from Ollama. If Ollama is down, the list is empty and you can still type a name.
+- **External** is any OpenAI-compatible host: address, model, and key.
+- **Rules** skips the network.
+
+**Summarise** writes one paragraph about the duties in the current filter (open, done, or all). It does not change the board. The model must return `{"summary": "..."}`. A failure uses a count: open duties, machines, and the first overdue or critical item. The same fallback covers a draft: a bad answer, a timeout, or no key still returns a reviewable task.
+
 ### Docker
 
 Optional. The API is in a container, the desk is the Vite dev server, and Ollama on the host is `host.docker.internal`.
@@ -48,6 +58,28 @@ Optional. The API is in a container, the desk is the Vite dev server, and Ollama
 ```bash
 docker compose up --build
 ```
+
+For a single production image (API + built desk), from the repo root:
+
+```bash
+docker build -t pitboard .
+docker run --rm -p 8000:8000 -e LLM_PROVIDER=fallback pitboard
+```
+
+## Live on Render + free Postgres
+
+GitHub holds the code. Render runs the app. Render’s free disk is ephemeral, so the live database is **Neon** (free Postgres), not a SQLite file inside the container.
+
+1. Push this repo to GitHub (public is fine for the exercise).
+2. Create a free project at [neon.tech](https://neon.tech). Copy the connection string (`DATABASE_URL`).
+3. In [Render](https://dashboard.render.com): **New → Blueprint**, connect this repo, and set:
+   - `DATABASE_URL` = the Neon string
+   - leave `LLM_PROVIDER=fallback` unless you also set an OpenAI-compatible key
+4. After deploy, open the Render URL. The case page and `#desk` are served from the same host as `/api`.
+
+`render.yaml` is the Blueprint. The free web service sleeps when idle; the first request after sleep is slow. Neon also pauses when idle. That is normal on free tiers.
+
+GitHub Pages cannot host the FastAPI API. Use GitHub for source and CI; use Render for the live desk.
 
 ## Tests
 
@@ -81,6 +113,8 @@ The model is behind `complete(system, user) -> str`. Ollama and an OpenAI-compat
 
 The system prompt pins the site timezone and the current site time, so "before 6am" and "next Monday" have a clock to resolve against. It asks for one JSON object and forbids inventing equipment, permits, or extra work. The note is wrapped as data, with an instruction to ignore directions inside it.
 
+**LLM configuration**, in the top right of the desk, holds the site rule and the model. The rule is how North Ridge, a surface pit with a mobile fleet, separates critical from medium. Saving it changes the next draft and the next summary. Reset restores the built-in rule. The wrapper around it stays fixed: role, a JSON contract, and grounding. The note is data. A guide or an hour figure is kept only when the request included a maintenance excerpt. The open list sorts critical first, then overdue inside that band.
+
 That instruction is not the safety boundary. The parser is.
 
 - Not JSON, or no title: the draft is thrown away and the rules draft is used.
@@ -99,7 +133,7 @@ Relative times use the site clock. "Before 6am" after 06:00 has passed means 06:
 
 ## Other decisions
 
-**SQLite, behind a repository.** One desk does not need a server. `TaskRepository` is the only module that speaks SQL. A Postgres implementation can offer the same methods without the routes changing. Writes take a lock. The file lives at `backend/data/pitboard.sqlite3` unless `DATABASE_PATH` is set.
+**SQLite locally, Postgres when live.** `TaskRepository` is the only module that speaks SQL. Local and tests use a file (`DATABASE_PATH` or `backend/data/pitboard.sqlite3`). Set `DATABASE_URL` for Neon/Postgres on Render. Writes take a lock.
 
 **Site time, not laptop time.** The default zone is `Australia/Perth` (UTC+8, no daylight saving). A time from the form has no offset and is read as site wall time. The board formats due times in that zone, so a laptop in another country still shows the shift clock.
 
@@ -122,4 +156,4 @@ frontend/src             Vite + React desk
 
 ## What I would add next
 
-Crew login, an audit trail of who accepted a draft, Postgres, and a push of accepted tasks into the site's maintenance system. I would not put procedures or permits into the prompt. Those belong in the system of record, not in a sentence the model completes.
+Crew login, an audit trail of who accepted a draft, and a push of accepted tasks into the site's maintenance system. I would not put procedures or permits into the prompt. Those belong in the system of record, not in a sentence the model completes.
