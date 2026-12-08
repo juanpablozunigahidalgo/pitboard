@@ -81,6 +81,62 @@ export interface CaptureResult {
   warning: string | null;
 }
 
+export interface AssetSpecs {
+  year_manufactured: number | null;
+  payload_tonnes: number | null;
+  bucket_m3: number | null;
+  gross_power_kw: number | null;
+  empty_weight_kg: number | null;
+  max_speed_kmh: number | null;
+  fuel: string | null;
+  drive: string | null;
+  tire_or_undercarriage: string | null;
+  notes: string | null;
+}
+
+export interface FleetAsset {
+  id: string;
+  model_name: string;
+  kind: string;
+  manufacturer: string;
+  description: string | null;
+  specs: AssetSpecs;
+}
+
+export interface FleetAssetIn {
+  id: string;
+  model_name: string;
+  kind: string;
+  manufacturer: string;
+  description: string | null;
+  specs: AssetSpecs;
+}
+
+export interface FleetAssetPatch {
+  model_name?: string;
+  kind?: string;
+  manufacturer?: string;
+  description?: string | null;
+  specs?: AssetSpecs;
+}
+
+export interface RadioTurn {
+  role: string;
+  text: string;
+}
+
+export interface RadioResult {
+  session_id: string;
+  status: "asking" | "ready" | "saved" | string;
+  review: boolean;
+  turns: RadioTurn[];
+  question: string | null;
+  draft: TaskInput | null;
+  task_id: string | null;
+  warning: string | null;
+  interpreter: "llm" | "fallback" | string | null;
+}
+
 export type LlmChoice = "ollama" | "openai" | "fallback";
 
 export interface LlmSettings {
@@ -136,4 +192,19 @@ export interface FormValues {
   guide: string;
   guide_heading: string;
   estimate_hours: string;
+}
+
+export function emptySpecs(): AssetSpecs {
+  return {
+    year_manufactured: null,
+    payload_tonnes: null,
+    bucket_m3: null,
+    gross_power_kw: null,
+    empty_weight_kg: null,
+    max_speed_kmh: null,
+    fuel: null,
+    drive: null,
+    tire_or_undercarriage: null,
+    notes: null,
+  };
 }

@@ -6,6 +6,7 @@ for a live deploy. This is the only module that speaks SQL.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 from collections.abc import Iterator
@@ -14,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from app.domain.assets import Asset, AssetSpecs
 from app.domain.models import Criterion, Safety, Status, Task
 from app.llm.instruction import DEFAULT_INSTRUCTION
 
@@ -64,6 +66,15 @@ CREATE TABLE IF NOT EXISTS desk_instruction (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     body TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS assets (
+    id TEXT PRIMARY KEY,
+    model_name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    manufacturer TEXT NOT NULL DEFAULT 'Unknown',
+    description TEXT,
+    specs TEXT NOT NULL DEFAULT '{}'
+);
 """
 
 _PG_TASKS = """
@@ -101,6 +112,24 @@ CREATE TABLE IF NOT EXISTS desk_instruction (
     body TEXT NOT NULL
 )
 """
+
+_PG_ASSETS = """
+CREATE TABLE IF NOT EXISTS assets (
+    id TEXT PRIMARY KEY,
+    model_name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    manufacturer TEXT NOT NULL DEFAULT 'Unknown',
+    description TEXT,
+    specs TEXT NOT NULL DEFAULT '{}'
+)
+"""
+
+_ASSET_COLUMNS = "id, model_name, kind, manufacturer, description, specs"
+
+_ASSET_EXTRA = {
+    "manufacturer": "TEXT",
+    "specs": "TEXT",
+}
 
 
 def _to_task(row: Any) -> Task:
@@ -146,12 +175,14 @@ class TaskRepository:
             if self._pg:
                 connection.execute(_PG_TASKS)
                 connection.execute(_PG_INSTRUCTION)
+                connection.execute(_PG_ASSETS)
             else:
                 assert self.path is not None
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 connection.execute("PRAGMA journal_mode=WAL;")
                 connection.executescript(_SQLITE_SCHEMA)
             _ensure_columns(connection, self._pg)
+            _ensure_asset_columns(connection, self._pg)
             _backfill_safety(connection, self._ph)
             _upgrade_builtin_instruction(connection, self._ph)
 
@@ -280,6 +311,89 @@ class TaskRepository:
             )
             return cursor.rowcount > 0
 
+    def remap_task_assets(self, mapping: dict[str, str]) -> int:
+        """Rewrite legacy machine nicknames to OP company numbers."""
+        changed = 0
+        with self._lock, self._session() as connection:
+            for old, new in mapping.items():
+                cursor = connection.execute(
+                    f"""
+                    UPDATE tasks SET asset = {self._ph}
+                    WHERE upper(asset) = {self._ph}
+                    """,
+                    (new, old.upper()),
+                )
+                changed += cursor.rowcount
+        return changed
+
+    def asset_count(self) -> int:
+        with self._lock, self._session() as connection:
+            row = connection.execute("SELECT COUNT(*) AS n FROM assets").fetchone()
+            return int(row["n"])
+
+    def list_assets(self) -> list[Asset]:
+        with self._lock, self._session() as connection:
+            rows = connection.execute(
+                f"SELECT {_ASSET_COLUMNS} FROM assets ORDER BY id ASC"
+            ).fetchall()
+        return [_to_asset(row) for row in rows]
+
+    def get_asset(self, asset_id: str) -> Asset | None:
+        with self._lock, self._session() as connection:
+            row = connection.execute(
+                f"SELECT {_ASSET_COLUMNS} FROM assets WHERE id = {self._ph}",
+                (asset_id.upper(),),
+            ).fetchone()
+        if row is None:
+            return None
+        return _to_asset(row)
+
+    def insert_asset(self, asset: Asset) -> None:
+        with self._lock, self._session() as connection:
+            connection.execute(
+                f"""
+                INSERT INTO assets
+                    (id, model_name, kind, manufacturer, description, specs)
+                VALUES
+                    ({self._ph}, {self._ph}, {self._ph}, {self._ph}, {self._ph}, {self._ph})
+                """,
+                (
+                    asset.id,
+                    asset.model_name,
+                    asset.kind,
+                    asset.manufacturer,
+                    asset.description,
+                    json.dumps(asset.specs.model_dump()),
+                ),
+            )
+
+    def update_asset(self, asset: Asset) -> None:
+        with self._lock, self._session() as connection:
+            connection.execute(
+                f"""
+                UPDATE assets SET model_name = {self._ph}, kind = {self._ph},
+                    manufacturer = {self._ph}, description = {self._ph},
+                    specs = {self._ph}
+                WHERE id = {self._ph}
+                """,
+                (
+                    asset.model_name,
+                    asset.kind,
+                    asset.manufacturer,
+                    asset.description,
+                    json.dumps(asset.specs.model_dump()),
+                    asset.id,
+                ),
+            )
+
+    def delete_asset(self, asset_id: str) -> bool:
+        with self._lock, self._session() as connection:
+            cursor = connection.execute(
+                f"DELETE FROM assets WHERE id = {self._ph}",
+                (asset_id.upper(),),
+            )
+            return cursor.rowcount > 0
+
     @contextmanager
     def _session(self) -> Iterator[Any]:
         if self._pg:
@@ -370,6 +484,50 @@ def _upgrade_builtin_instruction(connection: Any, placeholder: str) -> None:
             f"UPDATE desk_instruction SET body = {placeholder} WHERE id = 1",
             (DEFAULT_INSTRUCTION,),
         )
+
+
+def _to_asset(row: Any) -> Asset:
+    payload = dict(row)
+    raw = payload.get("specs") or "{}"
+    if isinstance(raw, dict):
+        specs = AssetSpecs.model_validate(raw)
+    else:
+        try:
+            specs = AssetSpecs.model_validate(json.loads(raw))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            specs = AssetSpecs()
+    payload["specs"] = specs
+    if not payload.get("manufacturer"):
+        payload["manufacturer"] = "Unknown"
+    return Asset.model_validate(payload)
+
+
+def _ensure_asset_columns(connection: Any, postgres: bool) -> None:
+    if postgres:
+        rows = connection.execute(
+            """
+            SELECT column_name AS name
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'assets'
+            """
+        ).fetchall()
+        have = {row["name"] for row in rows}
+        defaults = {
+            "manufacturer": "ALTER TABLE assets ADD COLUMN manufacturer TEXT NOT NULL DEFAULT 'Unknown'",
+            "specs": "ALTER TABLE assets ADD COLUMN specs TEXT NOT NULL DEFAULT '{}'",
+        }
+        for name, statement in defaults.items():
+            if name not in have:
+                connection.execute(statement)
+        return
+
+    have = {row["name"] for row in connection.execute("PRAGMA table_info(assets)")}
+    if "manufacturer" not in have:
+        connection.execute(
+            "ALTER TABLE assets ADD COLUMN manufacturer TEXT NOT NULL DEFAULT 'Unknown'"
+        )
+    if "specs" not in have:
+        connection.execute("ALTER TABLE assets ADD COLUMN specs TEXT NOT NULL DEFAULT '{}'")
 
 
 def _ensure_columns(connection: Any, postgres: bool) -> None:

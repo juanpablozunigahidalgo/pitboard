@@ -1,7 +1,7 @@
 """A fictional maintenance shift at North Ridge, so the desk is not empty.
 
-Duties sit on a machine. Times are relative to the site clock, so tomorrow
-still shows an overdue chock on the 793F and a hose job due at shift start.
+Duties sit on OP equipment numbers (same register as the pit map). Times are
+relative to the site clock, so tomorrow still shows overdue live-risk work.
 """
 
 from datetime import datetime, time, timedelta
@@ -19,14 +19,14 @@ def seed_board(service: TaskService, now: datetime) -> None:
     samples = [
         TaskIn(
             title="Replace the missing wheel chock",
-            notes="Called in on the radio. The 793F was parked on grade at park-up 2.",
+            notes="Called in on the radio. Cat 793F OP20181201 was parked on grade at park-up 2.",
             priority=Priority.critical,
             category=Category.safety,
             criterion=Criterion.safety,
             safety=Safety.live_risk,
             reason="A missing wheel chock on grade is an immediate safety threat.",
             location="Park-up 2",
-            asset="793F",
+            asset="OP20181201",
             due_at=now - timedelta(minutes=40),
         ),
         TaskIn(
@@ -38,7 +38,7 @@ def seed_board(service: TaskService, now: datetime) -> None:
             safety=Safety.live_risk,
             reason="Brakes pulling left are a live risk. The truck must be attended now.",
             location="Bench 4",
-            asset="793F",
+            asset="OP20181201",
             due_at=now + timedelta(hours=3),
         ),
         TaskIn(
@@ -47,16 +47,16 @@ def seed_board(service: TaskService, now: datetime) -> None:
             priority=Priority.medium,
             category=Category.maintenance,
             location="Workshop",
-            asset="793F",
+            asset="OP20191202",
             due_at=_at(now, days=1, hour=7),
         ),
         TaskIn(
             title="Replace the hydraulic hose on the stick",
-            notes="EX3600 is leaking. The workshop has the hose.",
+            notes="Hitachi EX3600 OP20160508 is leaking. The workshop has the hose.",
             priority=Priority.high,
             category=Category.maintenance,
             location="Workshop",
-            asset="SH-02",
+            asset="OP20160508",
             due_at=_at(now, days=1, hour=7),
         ),
         TaskIn(
@@ -64,7 +64,7 @@ def seed_board(service: TaskService, now: datetime) -> None:
             priority=Priority.medium,
             category=Category.maintenance,
             location="Bench 2",
-            asset="SH-02",
+            asset="OP20170411",
             due_at=now + timedelta(hours=5),
         ),
         TaskIn(
@@ -73,7 +73,7 @@ def seed_board(service: TaskService, now: datetime) -> None:
             priority=Priority.medium,
             category=Category.maintenance,
             location="Haul road 2",
-            asset="WT-7",
+            asset="OP20180930",
             due_at=now + timedelta(hours=6),
         ),
         TaskIn(
@@ -82,15 +82,15 @@ def seed_board(service: TaskService, now: datetime) -> None:
             priority=Priority.low,
             category=Category.maintenance,
             location="Workshop",
-            asset="WT-7",
+            asset="OP20180930",
             due_at=now - timedelta(hours=6),
         ),
         TaskIn(
             title="Measure mouldboard edge wear",
             priority=Priority.low,
             category=Category.maintenance,
-            location="Pit north",
-            asset="GR-04",
+            location="Plant haul road",
+            asset="OP20150822",
             due_at=now + timedelta(days=2),
         ),
         TaskIn(
@@ -99,7 +99,7 @@ def seed_board(service: TaskService, now: datetime) -> None:
             priority=Priority.medium,
             category=Category.safety,
             location="Park-up 1",
-            asset="GR-04",
+            asset="OP20150822",
             due_at=now - timedelta(hours=5),
         ),
     ]

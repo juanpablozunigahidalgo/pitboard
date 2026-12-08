@@ -1,8 +1,12 @@
 import type {
   CaptureResult,
+  FleetAsset,
+  FleetAssetIn,
+  FleetAssetPatch,
   Health,
   LlmSettings,
   LlmUpdate,
+  RadioResult,
   ShiftSummary,
   SiteInstruction,
   Task,
@@ -64,6 +68,39 @@ export function deleteTask(id: string): Promise<void> {
 
 export function captureNote(text: string): Promise<CaptureResult> {
   return request<CaptureResult>("/api/capture", { method: "POST", ...json({ text }) });
+}
+
+export function listAssets(): Promise<FleetAsset[]> {
+  return request<FleetAsset[]>("/api/assets");
+}
+
+export function createAsset(input: FleetAssetIn): Promise<FleetAsset> {
+  return request<FleetAsset>("/api/assets", { method: "POST", ...json(input) });
+}
+
+export function updateAsset(id: string, patch: FleetAssetPatch): Promise<FleetAsset> {
+  return request<FleetAsset>(`/api/assets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    ...json(patch),
+  });
+}
+
+export function deleteAsset(id: string): Promise<void> {
+  return request<void>(`/api/assets/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function startRadio(text: string, review: boolean): Promise<RadioResult> {
+  return request<RadioResult>("/api/radio/start", {
+    method: "POST",
+    ...json({ text, review }),
+  });
+}
+
+export function replyRadio(sessionId: string, text: string): Promise<RadioResult> {
+  return request<RadioResult>(`/api/radio/${sessionId}/reply`, {
+    method: "POST",
+    ...json({ text }),
+  });
 }
 
 export function getInstruction(): Promise<SiteInstruction> {

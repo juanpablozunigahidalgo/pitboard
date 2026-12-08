@@ -148,10 +148,42 @@ def test_empty_database_is_seeded_once(tmp_path):
     with TestClient(create_app(settings)) as first:
         tasks = first.get("/api/tasks").json()
     assert len(tasks) >= 8
-    assert any(item["asset"] == "793F" for item in tasks)
+    assert any(item["asset"] == "OP20181201" for item in tasks)
     assert any(item["status"] == "done" for item in tasks)
     assert any(item["priority"] == "critical" and item["status"] == "open" for item in tasks)
 
     with TestClient(create_app(settings)) as second:
         again = second.get("/api/tasks").json()
     assert len(again) == len(tasks)
+
+
+def test_legacy_nicknames_remap_to_op_numbers(tmp_path):
+    settings = Settings(
+        database_path=str(tmp_path / "remap.sqlite3"),
+        seed_on_empty=False,
+        _env_file=None,
+    )
+    with TestClient(create_app(settings)) as client:
+        client.post(
+            "/api/assets",
+            json={
+                "id": "OP20181201",
+                "model_name": "Cat 793F",
+                "kind": "Haul truck",
+                "manufacturer": "Caterpillar",
+            },
+        )
+        client.post("/api/tasks", json={"title": "Old chock", "asset": "793F", "priority": "critical"})
+        # Remap runs on app boot; force a fresh app on the same DB.
+    with TestClient(
+        create_app(
+            Settings(
+                database_path=str(tmp_path / "remap.sqlite3"),
+                seed_on_empty=True,
+                _env_file=None,
+            )
+        )
+    ) as client:
+        tasks = client.get("/api/tasks").json()
+        assert any(item["asset"] == "OP20181201" for item in tasks)
+        assert not any(item["asset"] == "793F" for item in tasks)

@@ -1,12 +1,25 @@
 import { useEffect, useState } from "react";
-import { ApiError, captureNote, createTask, deleteTask, getHealth, listTasks, summariseShift, updateTask } from "./api";
-import { CapturePanel } from "./components/CapturePanel";
+import {
+  ApiError,
+  createTask,
+  deleteTask,
+  getHealth,
+  listAssets,
+  listTasks,
+  replyRadio,
+  startRadio,
+  summariseShift,
+  updateTask,
+} from "./api";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { FleetPanel } from "./components/FleetPanel";
 import { Header } from "./components/Header";
+import { RadioPanel } from "./components/RadioPanel";
 import { TaskForm } from "./components/TaskForm";
 import { TaskList } from "./components/TaskList";
 import { emptyForm, fromTask, toCreate, toPatch } from "./form";
 import { isOverdue } from "./format";
-import type { FormValues, Health, ShiftSummary, Task } from "./types";
+import type { FleetAsset, FormValues, Health, RadioTurn, ShiftSummary, Task } from "./types";
 
 type Filter = "open" | "done" | "all";
 
@@ -27,12 +40,17 @@ const FALLBACK_ZONE = "Australia/Perth";
 export function Desk() {
   const [health, setHealth] = useState<Health | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [assets, setAssets] = useState<FleetAsset[]>([]);
   const [filter, setFilter] = useState<Filter>("open");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const [note, setNote] = useState("");
+  const [review, setReview] = useState(true);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [turns, setTurns] = useState<RadioTurn[]>([]);
+  const [question, setQuestion] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -45,15 +63,28 @@ export function Desk() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      const errors: string[] = [];
       try {
-        const [site, data] = await Promise.all([getHealth(), listTasks()]);
-        if (cancelled) return;
-        setHealth(site);
-        setTasks(data);
+        const site = await getHealth();
+        if (!cancelled) setHealth(site);
       } catch (err) {
-        if (!cancelled) setError(message(err));
-      } finally {
-        if (!cancelled) setLoading(false);
+        errors.push(message(err));
+      }
+      try {
+        const data = await listTasks();
+        if (!cancelled) setTasks(data);
+      } catch (err) {
+        errors.push(message(err));
+      }
+      try {
+        const fleet = await listAssets();
+        if (!cancelled) setAssets(fleet);
+      } catch (err) {
+        errors.push(message(err));
+      }
+      if (!cancelled) {
+        if (errors.length) setError(errors[0] ?? null);
+        setLoading(false);
       }
     })();
     return () => {
@@ -74,21 +105,55 @@ export function Desk() {
   }
 
   async function reload() {
-    setTasks(await listTasks());
+    const [data, fleet] = await Promise.all([listTasks(), listAssets()]);
+    setTasks(data);
+    setAssets(fleet);
   }
 
-  function onDraftNote() {
+  function clearRadio() {
+    setSessionId(null);
+    setTurns([]);
+    setQuestion(null);
+    setNote("");
+    setDraft(null);
+  }
+
+  function applyRadio(result: Awaited<ReturnType<typeof startRadio>>) {
+    setSessionId(result.session_id);
+    setTurns(result.turns);
+    setQuestion(result.question);
+    setNote("");
+    if (result.status === "asking") {
+      setDraft(null);
+      return;
+    }
+    if (result.status === "saved") {
+      clearRadio();
+      setFilter("open");
+      return;
+    }
+    if (result.status === "ready" && result.draft) {
+      setEditor(null);
+      setConfirmDeleteId(null);
+      setDraft({
+        values: fromTask(result.draft, timeZone),
+        warning: result.warning,
+        interpreter: result.interpreter === "llm" ? "llm" : "fallback",
+      });
+    }
+  }
+
+  function onSendRadio() {
     void run(async () => {
       setDrafting(true);
       try {
-        const result = await captureNote(note);
-        setEditor(null);
-        setConfirmDeleteId(null);
-        setDraft({
-          values: fromTask(result.draft, timeZone),
-          warning: result.warning,
-          interpreter: result.interpreter,
-        });
+        const result = sessionId
+          ? await replyRadio(sessionId, note)
+          : await startRadio(note, review);
+        applyRadio(result);
+        if (result.status === "saved") {
+          await reload();
+        }
       } finally {
         setDrafting(false);
       }
@@ -97,13 +162,12 @@ export function Desk() {
 
   function onAccept() {
     if (!draft || !draft.values.title.trim()) {
-      setError("A task needs a title.");
+      setError("A duty needs a title.");
       return;
     }
     void run(async () => {
       await createTask(toCreate(draft.values));
-      setDraft(null);
-      setNote("");
+      clearRadio();
       setFilter("open");
       await reload();
     });
@@ -111,7 +175,7 @@ export function Desk() {
 
   function onSaveEditor() {
     if (!editor || !editor.values.title.trim()) {
-      setError("A task needs a title.");
+      setError("A duty needs a title.");
       return;
     }
     void run(async () => {
@@ -185,21 +249,29 @@ export function Desk() {
         </p>
       ) : null}
       <main>
-        <CapturePanel
+        <RadioPanel
           note={note}
+          review={review}
           busy={busy}
           drafting={drafting}
           timeZone={timeZone}
+          turns={turns}
+          question={question}
           draft={draft}
           onNote={setNote}
-          onDraft={onDraftNote}
+          onReview={setReview}
+          onSend={onSendRadio}
           onDraftChange={(values) => setDraft((current) => (current ? { ...current, values } : current))}
           onAccept={onAccept}
-          onDiscard={() => setDraft(null)}
+          onDiscard={clearRadio}
+          onReset={clearRadio}
         />
+        <ErrorBoundary label="Pit map">
+          <FleetPanel assets={assets} tasks={tasks} />
+        </ErrorBoundary>
         <section className="panel" aria-label="Maintenance duties">
           <p className="panel-lead">
-            Ordered by safety, then by how soon the job must be attended.
+            Company number, then model. Duties run from must-attend-now to later work.
           </p>
           <div className="toolbar">
             <div className="filters" role="tablist" aria-label="Filter tasks">
@@ -213,17 +285,17 @@ export function Desk() {
                 {summarising ? "Summarising…" : "Summarise"}
               </button>
               <button className="button" type="button" onClick={openCreate}>
-                {editor?.mode === "create" ? "Close form" : "New task"}
+                {editor?.mode === "create" ? "Close form" : "New duty"}
               </button>
             </div>
           </div>
           {editor ? (
             <TaskForm
               idPrefix="editor"
-              heading={editor.mode === "create" ? "New task" : "Edit task"}
+              heading={editor.mode === "create" ? "New duty" : "Edit duty"}
               values={editor.values}
               timeZone={timeZone}
-              submitLabel={editor.mode === "create" ? "Add task" : "Save changes"}
+              submitLabel={editor.mode === "create" ? "Add duty" : "Save changes"}
               cancelLabel="Cancel"
               busy={busy}
               onChange={(values) => setEditor((current) => (current ? { ...current, values } : current))}
@@ -258,6 +330,7 @@ export function Desk() {
             timeZone={timeZone}
             busy={busy}
             confirmDeleteId={confirmDeleteId}
+            fleet={assets}
             onToggle={onToggle}
             onEdit={openEdit}
             onDelete={onDelete}
@@ -265,7 +338,7 @@ export function Desk() {
         </section>
       </main>
       <footer className="foot">
-        <p>A draft stays off the board until you accept it.</p>
+        <p>Review first keeps the duty off the board until you accept it. Auto-file saves after the call.</p>
         <p>{captureLine(health)}</p>
       </footer>
     </div>

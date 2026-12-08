@@ -12,13 +12,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import capture, health, instruction, llm, summary, tasks
+from app.api import assets, capture, health, instruction, llm, radio, summary, tasks
 from app.clock import now_at_site
 from app.config import Settings
+from app.db.asset_remap import remap_legacy_task_assets
+from app.db.fleet_seed import ensure_op_fleet
 from app.db.repository import TaskRepository
 from app.db.seed import seed_board
 from app.llm.runtime import LlmRuntime
+from app.services.assets import AssetService
 from app.services.capture import CaptureRejected, CaptureService, ModelClient
+from app.services.radio import RadioService
 from app.services.summary import SummaryService
 from app.services.tasks import TaskNotFound, TaskService
 
@@ -44,6 +48,12 @@ def create_app(
         settings.site_timezone,
         repo.get_instruction,
     )
+    asset_service = AssetService(repo)
+    radio_service = RadioService(
+        assets=asset_service,
+        capture=capture_service,
+        tasks=task_service,
+    )
 
     app = FastAPI(
         title="Pitboard",
@@ -56,6 +66,8 @@ def create_app(
     app.state.llm = runtime
     app.state.capture = capture_service
     app.state.summary = summary_service
+    app.state.assets = asset_service
+    app.state.radio = radio_service
 
     app.add_middleware(
         CORSMiddleware,
@@ -73,18 +85,26 @@ def create_app(
     async def _rejected(_request: Request, exc: CaptureRejected) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": exc.detail})
 
+    assets.register_asset_errors(app)
+    radio.register_radio_errors(app)
+
     app.include_router(health.router, prefix="/api")
     app.include_router(tasks.router, prefix="/api")
     app.include_router(capture.router, prefix="/api")
     app.include_router(instruction.router, prefix="/api")
     app.include_router(llm.router, prefix="/api")
     app.include_router(summary.router, prefix="/api")
+    app.include_router(assets.router, prefix="/api")
+    app.include_router(radio.router, prefix="/api")
 
     # An empty desk is seeded once, with times relative to the site clock,
     # so the first launch is a shift already in progress. Tests turn this off.
     repo.init()
     if settings.seed_on_empty and repo.count() == 0:
         seed_board(task_service, now_at_site(settings.site_timezone))
+    if settings.seed_on_empty:
+        ensure_op_fleet(asset_service)
+        remap_legacy_task_assets(repo, asset_service.list_assets())
 
     _mount_desk(app, settings.static_dir)
     return app
