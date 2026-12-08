@@ -25,6 +25,16 @@ class Settings(BaseSettings):
     seed_on_empty: bool = True
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
 
+    # ollama talks to a model on this machine. openai is any compatible host.
+    # fallback never calls a model; capture uses the on-site rules only.
+    llm_provider: str = "ollama"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "llama3.2"
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
+    llm_timeout_seconds: float = 25.0
+
     def resolved_database_path(self) -> Path:
         if self.database_path.strip():
             return Path(self.database_path)
