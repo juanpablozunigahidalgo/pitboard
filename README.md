@@ -41,6 +41,17 @@ LLM_PROVIDER=fallback
 
 `openai` is any OpenAI-compatible host (`OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`). An empty key never calls the network; capture stays on the rules.
 
+**Free Gemini on Render:** get a key at [Google AI Studio](https://aistudio.google.com/app/apikey), then set on the web service:
+
+```bash
+LLM_PROVIDER=openai
+OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+OPENAI_API_KEY=your-gemini-key
+OPENAI_MODEL=gemini-2.0-flash
+```
+
+Redeploy after saving. Do not commit the key.
+
 ### Choosing a model on the desk
 
 **Change model** overrides `.env` until the process restarts. The external key stays in memory. It is not written to the repo and it is not returned by the API. Leave the key blank to keep the one already set.
