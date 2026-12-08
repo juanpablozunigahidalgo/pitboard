@@ -1,5 +1,6 @@
 .env
 .env.local
+.neon
 .neon/
 .venv/
 venv/
