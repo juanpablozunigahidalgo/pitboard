@@ -1,7 +1,7 @@
 """Fleet list for the radio desk."""
 
-from app.domain.assets import Asset, AssetIn, AssetPatch, AssetSpecs
 from app.db.repository import TaskRepository
+from app.domain.assets import Asset, AssetIn, AssetPatch, AssetSpecs
 
 
 class AssetNotFound(Exception):

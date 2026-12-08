@@ -173,7 +173,10 @@ def test_legacy_nicknames_remap_to_op_numbers(tmp_path):
                 "manufacturer": "Caterpillar",
             },
         )
-        client.post("/api/tasks", json={"title": "Old chock", "asset": "793F", "priority": "critical"})
+        client.post(
+            "/api/tasks",
+            json={"title": "Old chock", "asset": "793F", "priority": "critical"},
+        )
         # Remap runs on app boot; force a fresh app on the same DB.
     with TestClient(
         create_app(

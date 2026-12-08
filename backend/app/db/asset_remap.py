@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from app.domain.assets import Asset
 from app.db.repository import TaskRepository
-
+from app.domain.assets import Asset
 
 # Seed-era codes → preferred OP unit on the North Ridge register.
 _CANONICAL = {

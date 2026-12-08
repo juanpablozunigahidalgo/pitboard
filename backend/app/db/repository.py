@@ -513,7 +513,9 @@ def _ensure_asset_columns(connection: Any, postgres: bool) -> None:
         ).fetchall()
         have = {row["name"] for row in rows}
         defaults = {
-            "manufacturer": "ALTER TABLE assets ADD COLUMN manufacturer TEXT NOT NULL DEFAULT 'Unknown'",
+            "manufacturer": (
+                "ALTER TABLE assets ADD COLUMN manufacturer TEXT NOT NULL DEFAULT 'Unknown'"
+            ),
             "specs": "ALTER TABLE assets ADD COLUMN specs TEXT NOT NULL DEFAULT '{}'",
         }
         for name, statement in defaults.items():
