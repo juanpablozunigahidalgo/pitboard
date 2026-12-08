@@ -31,6 +31,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [drafting, setDrafting] = useState(false);
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -76,14 +77,19 @@ export function App() {
 
   function onDraftNote() {
     void run(async () => {
-      const result = await captureNote(note);
-      setEditor(null);
-      setConfirmDeleteId(null);
-      setDraft({
-        values: fromTask(result.draft, timeZone),
-        warning: result.warning,
-        interpreter: result.interpreter,
-      });
+      setDrafting(true);
+      try {
+        const result = await captureNote(note);
+        setEditor(null);
+        setConfirmDeleteId(null);
+        setDraft({
+          values: fromTask(result.draft, timeZone),
+          warning: result.warning,
+          interpreter: result.interpreter,
+        });
+      } finally {
+        setDrafting(false);
+      }
     });
   }
 
@@ -168,6 +174,7 @@ export function App() {
         <CapturePanel
           note={note}
           busy={busy}
+          drafting={drafting}
           timeZone={timeZone}
           draft={draft}
           onNote={setNote}

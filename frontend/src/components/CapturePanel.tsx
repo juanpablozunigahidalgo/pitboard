@@ -11,6 +11,7 @@ interface DraftState {
 interface CapturePanelProps {
   note: string;
   busy: boolean;
+  drafting: boolean;
   timeZone: string;
   draft: DraftState | null;
   onNote: (value: string) => void;
@@ -23,6 +24,7 @@ interface CapturePanelProps {
 export function CapturePanel({
   note,
   busy,
+  drafting,
   timeZone,
   draft,
   onNote,
@@ -62,7 +64,7 @@ export function CapturePanel({
       </label>
       <div className="form-actions">
         <button className="button primary" type="button" onClick={onDraft} disabled={busy || !note.trim()}>
-          Draft task
+          {drafting ? "Drafting…" : "Draft task"}
         </button>
         <p className="hint">Ctrl+Enter</p>
       </div>

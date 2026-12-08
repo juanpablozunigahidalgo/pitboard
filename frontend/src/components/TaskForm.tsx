@@ -138,7 +138,7 @@ export function TaskForm({
       </div>
       <div className="form-actions">
         <button className="button primary" type="submit" disabled={busy}>
-          {submitLabel}
+          {busy ? "Saving…" : submitLabel}
         </button>
         <button className="button" type="button" onClick={onCancel} disabled={busy}>
           {cancelLabel}

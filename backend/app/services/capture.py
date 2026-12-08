@@ -16,7 +16,8 @@ from app.llm.fallback import rules_capture
 from app.llm.parsing import parse_model_payload
 from app.llm.prompt import system_prompt, user_prompt
 
-logger = logging.getLogger("pitboard.capture")
+# uvicorn.error is already on the console, so a fallback is visible in the demo terminal.
+logger = logging.getLogger("uvicorn.error")
 
 _WARNINGS = {
     "disabled": ("Language model is off. This draft used the on-site rules — please review it."),
