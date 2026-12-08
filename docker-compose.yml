@@ -1,0 +1,35 @@
+# Optional. The normal path is `python scripts/dev.py`.
+# Ollama on the host is reached as host.docker.internal.
+
+services:
+  api:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_PATH: /data/pitboard.sqlite3
+      SITE_TIMEZONE: ${SITE_TIMEZONE:-Australia/Perth}
+      SITE_NAME: ${SITE_NAME:-North Ridge Open Pit}
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-25}
+    volumes:
+      - pitboard-data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  web:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_PROXY: http://api:8000
+    depends_on:
+      - api
+
+volumes:
+  pitboard-data:
