@@ -87,8 +87,14 @@ class CaptureService:
                 return CaptureDraft(draft=incoming, interpreter="llm", warning=None)
             except Exception as exc:
                 # A down model, a timeout, or junk JSON must not stop the shift.
-                logger.info("capture fell back: %s", type(exc).__name__)
+                logger.info("capture fell back: %s: %s", type(exc).__name__, exc)
                 reason = "error"
+                detail = str(exc).strip()
+                rules = rules_capture(cleaned, moment, reference)
+                warning = _WARNINGS[reason]
+                if detail and len(detail) < 80:
+                    warning = f"{warning} ({detail})"
+                return CaptureDraft(draft=rules, interpreter="fallback", warning=warning)
         else:
             reason = skip_reason or "disabled"
 
