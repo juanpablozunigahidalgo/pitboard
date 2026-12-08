@@ -56,22 +56,40 @@ class OpenAICompatibleProvider:
     timeout_seconds: float
 
     async def complete(self, system: str, user: str) -> str:
+        url = self.base_url.rstrip("/") + "/chat/completions"
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ]
         payload = {
             "model": self.model,
             "temperature": 0.1,
             "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
+            "messages": messages,
         }
-        return await _post_for_text(
-            url=self.base_url.rstrip("/") + "/chat/completions",
-            payload=payload,
-            headers={"Authorization": f"Bearer {self.api_key}"},
-            timeout=self.timeout_seconds,
-            path=("choices", 0, "message", "content"),
-        )
+        try:
+            return await _post_for_text(
+                url=url,
+                payload=payload,
+                headers=headers,
+                timeout=self.timeout_seconds,
+                path=("choices", 0, "message", "content"),
+            )
+        except LlmError:
+            # Gemini and some free hosts reject or ignore response_format.
+            plain = {
+                "model": self.model,
+                "temperature": 0.1,
+                "messages": messages,
+            }
+            return await _post_for_text(
+                url=url,
+                payload=plain,
+                headers=headers,
+                timeout=self.timeout_seconds,
+                path=("choices", 0, "message", "content"),
+            )
 
 
 def build_provider(
@@ -121,9 +139,14 @@ async def _post_for_text(
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             response = await client.post(url, json=payload, headers=headers)
-            response.raise_for_status()
+            if response.status_code >= 400:
+                detail = (response.text or "")[:240]
+                logger.info("llm http %s: %s", response.status_code, detail)
+                raise LlmError(f"HTTP{response.status_code}")
             body = response.json()
             content = _dig(body, path)
+    except LlmError:
+        raise
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
         raise LlmError(type(exc).__name__) from exc
     if not isinstance(content, str) or not content.strip():
