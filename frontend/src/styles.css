@@ -536,7 +536,7 @@ a.button.primary { color: #fffdf8; }
 
 .land-hero {
   position: relative;
-  min-height: min(100vh, 880px);
+  min-height: min(70vh, 620px);
   display: grid;
   align-items: end;
   overflow: hidden;
@@ -552,7 +552,7 @@ a.button.primary { color: #fffdf8; }
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 62% 48%;
+  object-position: 62% 42%;
   animation: land-drift 32s ease-in-out infinite alternate;
 }
 
@@ -567,9 +567,10 @@ a.button.primary { color: #fffdf8; }
 .land-hero-copy {
   position: relative;
   z-index: 1;
-  padding: clamp(5rem, 12vh, 8rem) clamp(1rem, 4vw, 2.5rem) clamp(2.4rem, 6vh, 3.8rem);
   max-width: 40rem;
+  padding: clamp(3.5rem, 8vh, 5rem) clamp(1rem, 4vw, 2.5rem) clamp(1.8rem, 4.5vh, 2.8rem);
   color: #f4f8fb;
+  text-align: left;
   animation: land-rise 0.85s ease-out both;
 }
 
@@ -604,6 +605,7 @@ a.button.primary { color: #fffdf8; }
 .land-hero-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-start;
   gap: 0.65rem;
 }
 
