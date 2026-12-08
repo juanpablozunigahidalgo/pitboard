@@ -38,13 +38,11 @@ export function Landing() {
       </header>
 
       <section className="hero">
-        <p className="eyebrow">Open-pit maintenance</p>
-        <h1>Each machine has a duty list. The radio does not.</h1>
+        <h1>AI automated live maintenance</h1>
         <p className="lede">
-          At North Ridge, haul trucks, shovels, and support gear carry the shift. Maintenance is
-          called in as a sentence and then lost between day shift and night shift. Pitboard puts
-          that sentence on the right machine, with a priority and a label, and waits for a person
-          to accept it.
+          Translate operator maintenance requests into automated maintenance procedures. Let AI do
+          the maintenance planning work. No time loss. Increase productivity. Bring safety to the
+          operations.
         </p>
         <div className="hero-actions">
           <a className="button primary" href="#desk">
@@ -54,7 +52,6 @@ export function Landing() {
             How it is built
           </a>
         </div>
-        <p className="hint">Fictional iron-ore pit in the Pilbara. One desk. No login.</p>
       </section>
 
       <section className="block" aria-labelledby="fleet-heading">
@@ -127,34 +124,63 @@ export function Landing() {
 
       <section className="block" id="how" aria-labelledby="build-heading">
         <div className="block-head">
-          <h2 id="build-heading">How this slice is built</h2>
-          <p>Small on purpose. The boundaries are what you would keep if the pit asked for more.</p>
+          <h2 id="build-heading">How it is built</h2>
+          <p>Operator report in, ranked duty out. The model proposes. A person accepts.</p>
         </div>
-        <ol className="build">
-          <li>
-            <h3>The desk</h3>
-            <p>
-              React. Add, edit, delete, and mark a duty done. Times show in the pit’s clock, not
-              the laptop’s.
-            </p>
-          </li>
-          <li>
-            <h3>The API</h3>
-            <p>
-              FastAPI checks every field. Tasks live in SQLite behind one repository, so the routes
-              never speak SQL.
-            </p>
-          </li>
-          <li>
-            <h3>The model</h3>
-            <p>
-              The desk has an editable site instruction: the criticality rule for a surface
-              fleet. A call returns JSON: a ranked draft, or a short shift summary. Switch
-              between a local model, an external host, or the rules. A bad answer, a timeout,
-              or no key falls back.
-            </p>
-          </li>
-        </ol>
+        <div className="logic" role="img" aria-label="Logic diagram of Pitboard and the LLM">
+          <div className="logic-row">
+            <article className="logic-node">
+              <p className="logic-kicker">1 · Desk</p>
+              <h3>Operator input</h3>
+              <p>Time, machine, description, safety. Typed or spoken.</p>
+            </article>
+            <span className="logic-arrow" aria-hidden="true" />
+            <article className="logic-node">
+              <p className="logic-kicker">2 · Process</p>
+              <h3>Capture API</h3>
+              <p>FastAPI wraps the note as data. Nothing is saved yet.</p>
+            </article>
+          </div>
+          <div className="logic-row logic-branch">
+            <article className="logic-node accent">
+              <p className="logic-kicker">3a · LLM</p>
+              <h3>Local or external model</h3>
+              <p>
+                Site instruction + fixed prompt. Returns JSON: title, criticality, safety, machine,
+                due time.
+              </p>
+            </article>
+            <article className="logic-node">
+              <p className="logic-kicker">3b · Fallback</p>
+              <h3>On-site rules</h3>
+              <p>Used when the model is off, slow, or returns junk. Same draft shape.</p>
+            </article>
+          </div>
+          <div className="logic-join" aria-hidden="true" />
+          <div className="logic-row">
+            <article className="logic-node">
+              <p className="logic-kicker">4 · Confirm</p>
+              <h3>Review draft</h3>
+              <p>Edit ranks and fields. Accept, or discard. The model cannot write the board.</p>
+            </article>
+            <span className="logic-arrow" aria-hidden="true" />
+            <article className="logic-node">
+              <p className="logic-kicker">5 · Board</p>
+              <h3>Duty list</h3>
+              <p>SQLite locally, Postgres on Render. Sorted by live risk, then must-attend-now.</p>
+            </article>
+            <span className="logic-arrow" aria-hidden="true" />
+            <article className="logic-node">
+              <p className="logic-kicker">6 · Summary</p>
+              <h3>Shift summary</h3>
+              <p>Same LLM path over open or done work. Read-only. Does not change duties.</p>
+            </article>
+          </div>
+          <p className="logic-note">
+            LLM configuration holds the site instruction and the model choice. The parser is the
+            safety boundary: bad JSON falls back to rules.
+          </p>
+        </div>
       </section>
 
       <section className="closer">

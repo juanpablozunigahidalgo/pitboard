@@ -1,4 +1,6 @@
 .env
+.env.local
+.neon/
 .venv/
 venv/
 __pycache__/

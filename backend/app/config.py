@@ -14,7 +14,8 @@ REPO_ROOT = BACKEND_ROOT.parent
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=REPO_ROOT / ".env",
+        # .env.local (Neon CLI) wins over .env when both set the same key.
+        env_file=(REPO_ROOT / ".env", REPO_ROOT / ".env.local"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
