@@ -1,5 +1,7 @@
 # Pitboard
 
+[![test](https://github.com/juanpablozunigahidalgo/pitboard/actions/workflows/test.yml/badge.svg)](https://github.com/juanpablozunigahidalgo/pitboard/actions/workflows/test.yml)
+
 Shift task board for a fictional open-pit iron ore desk, **North Ridge**, in the Pilbara. Supervisors lose work between day shift and night shift because it lives in radio calls and scraps of paper. Pitboard is one desk: add, edit, close, and delete tasks, and turn a plain-language note into a task the supervisor has to accept before it is saved.
 
 North Ridge is not a real operation. The slice is small on purpose. The boundaries are the part that could grow.
