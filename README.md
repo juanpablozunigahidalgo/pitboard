@@ -2,9 +2,20 @@
 
 [![test](https://github.com/juanpablozunigahidalgo/pitboard/actions/workflows/test.yml/badge.svg)](https://github.com/juanpablozunigahidalgo/pitboard/actions/workflows/test.yml)
 
-Maintenance duty board for a fictional open-pit iron ore desk, **North Ridge**, in the Pilbara. Each machine carries a list of duties. Supervisors lose them between shifts because the work arrives as a radio sentence. Pitboard files that sentence on the right machine, with a priority and a label, and a person accepts it before it is saved.
+**AI-assisted maintenance desk for mining operations.** Operators report machine faults in plain language or by radio; Pitboard drafts a ranked duty — equipment (OP company number), priority, safety and due time — and a person accepts it before anything is saved. Built for sites where haul fleet and plant run continuously, attention to machinery cannot wait on shift notebooks, and operators are the first line of safe reporting.
 
-North Ridge is not a real operation. The slice is small on purpose. The boundaries are the part that could grow.
+Live demo: [pitboard.onrender.com](https://pitboard.onrender.com) · Portfolio: [experimentar.eu](https://experimentar.eu)
+
+## Business case
+
+Mining maintenance still loses time between the pit and the workshop: a radio call about brakes, fire or a missing chock lands in a pad, a chat thread, or the wrong machine nickname (“the 793F”). Live risk sits under medium jobs. Pitboard attacks that gap with a **duty-capture agent**:
+
+- **From the operation** — capture the fault when the operator speaks or types.
+- **Into maintenance order** — AI (or rules fallback) structures and ranks the duty; safety and must-attend-now rise first.
+- **Human gate** — nothing writes the board until accept; the same path as a hand-typed task.
+- **Reusable pattern** — propose → review → persist, ready to sit in front of a CMMS later.
+
+The product slice is intentionally sharp: board CRUD, capture, radio clarify loop, summarise, fleet register, and a pit-map view tied to duty status — enough to sell the agent approach without pretending to replace the full maintenance system of record.
 
 ## Run it
 
@@ -152,7 +163,7 @@ Relative times use the site clock. "Before 6am" after 06:00 has passed means 06:
 
 **Filters run in the browser.** A single desk is a short list. A query parameter `?status=` exists for when this is more than one crew.
 
-**No login.** The exercise does not need it. There is no user id on a task, so a later auth layer can wrap the API without a migration of the work itself.
+**No login in this slice.** There is no user id on a task, so a later crew-auth and audit layer can wrap the API without migrating the work itself.
 
 ## Layout
 
