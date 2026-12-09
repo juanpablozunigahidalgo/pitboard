@@ -179,3 +179,10 @@ frontend/src             Vite + React desk
 ## What I would add next
 
 Crew login, an audit trail of who accepted a draft, and a push of accepted tasks into the site's maintenance system. I would not put procedures or permits into the prompt. Those belong in the system of record, not in a sentence the model completes.
+
+## Interview preparation (reference)
+
+Deep walkthrough and Q&A notes used to present this project (architecture, LLM contract, demo script, tricky questions):
+
+- [INTERVIEW_WALKTHROUGH.md](./INTERVIEW_WALKTHROUGH.md) — folder map, construction, AI chain, demo and code-tour order  
+- [INTERVIEW_QA.md](./INTERVIEW_QA.md) — expected and tricky interview questions with short answers
